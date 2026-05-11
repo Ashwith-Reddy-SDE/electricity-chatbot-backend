@@ -117,9 +117,8 @@ app.post('/api/auth', authLimiter, async (req, res) => {
     });
 
     res.json({ account, token });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Account not found';
-    res.status(404).json({ error: message });
+  } catch {
+    res.status(404).json({ error: 'We could not find an account matching the information provided. Please check your details and try again.' });
   }
 });
 
