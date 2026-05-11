@@ -7,6 +7,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { lookupAccount, getAccountDetails } from './dotnetClient.js';
 import { streamChat } from './claude.js';
 
+console.log('[ENV] Variables present:', Object.keys(process.env).filter(k => !k.startsWith('npm_')).join(', '));
+
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) throw new Error('JWT_SECRET environment variable is required');
 
