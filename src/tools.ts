@@ -141,7 +141,9 @@ export async function runTool(
   if (name === 'fetch_webpage') {
     const { url } = input as { url: string };
     const parsed = new URL(url);
-    if (!parsed.hostname.endsWith('example.com')) {
+    const cdnHost = process.env.CONTENT_CDN_BASE ? new URL(process.env.CONTENT_CDN_BASE).hostname : '';
+    const allowed = ['example.com', cdnHost].filter(Boolean);
+    if (!allowed.some(h => parsed.hostname === h || parsed.hostname.endsWith('.' + h))) {
       throw new Error('Only example.com URLs are allowed');
     }
     const response = await fetch(url, {
