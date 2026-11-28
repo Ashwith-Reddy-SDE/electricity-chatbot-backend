@@ -1,4 +1,4 @@
 node_modules/
 dist/
 .env
-.env.example
+config/knowledge-sources.json

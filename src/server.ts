@@ -4,10 +4,8 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import Anthropic from '@anthropic-ai/sdk';
-import { lookupAccount, getAccountDetails } from './dotnetClient.js';
+import { lookupAccount, getAccountDetails } from './accountApiClient.js';
 import { streamChat } from './claude.js';
-
-console.log('[ENV] Variables present:', Object.keys(process.env).filter(k => !k.startsWith('npm_')).join(', '));
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) throw new Error('JWT_SECRET environment variable is required');
@@ -194,6 +192,4 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
 const PORT = parseInt(process.env.PORT || '3001', 10);
 app.listen(PORT, () => {
   console.log(`Backend listening on http://localhost:${PORT}`);
-  console.log(`[ENV] TDSP URL: ${process.env.DOTNET_TDSP_BY_ZIP_URL}`);
-  console.log(`[ENV] Plans URL: ${process.env.DOTNET_PLANS_BY_PROVIDER_URL}`);
 });

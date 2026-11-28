@@ -1,0 +1,8 @@
+[
+  { "topic": "Contact, phone, hours, chat", "cdnPath": "/customer-care.json", "linkLabel": "Contact Us", "linkUrl": "/contact", "contact": true },
+  { "topic": "FAQs, deposit, switching, cancellation, contract, account setup", "cdnPath": "/faq.json", "linkLabel": "Customer FAQs", "linkUrl": "/faq", "fallback": true },
+  { "topic": "Payment methods, how to pay, autopay", "cdnPath": "/payment-options.json", "linkLabel": "Payment Options", "linkUrl": "/payment-options" },
+  { "topic": "Bills, billing terms, charges", "cdnPath": "/how-to-read-your-bill.json", "linkLabel": "How to Read Your Bill", "linkUrl": "/billing" },
+  { "topic": "Power outages", "cdnPath": "/power-outage.json", "linkLabel": "Power Outage Info", "linkUrl": "/outages" },
+  { "topic": "Enroll, sign up", "cdnPath": null, "linkLabel": "Sign Up", "linkUrl": "/sign-up" }
+]

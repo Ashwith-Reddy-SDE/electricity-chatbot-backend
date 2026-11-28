@@ -26,9 +26,6 @@ export async function getAccessToken(): Promise<string> {
     scope: OAUTH_SCOPE,
   });
 
-  console.log('[OAuth] Fetching token from:', OAUTH_TOKEN_URL);
-  console.log('[OAuth] client_id:', OAUTH_CLIENT_ID, '| scope:', OAUTH_SCOPE);
-
   let response;
   try {
     response = await axios.post<TokenResponse>(OAUTH_TOKEN_URL, body.toString(), {
@@ -37,12 +34,10 @@ export async function getAccessToken(): Promise<string> {
   } catch (err) {
     if (err instanceof AxiosError) {
       console.error('[OAuth ERROR] status:', err.response?.status);
-      console.error('[OAuth ERROR] body:', JSON.stringify(err.response?.data, null, 2));
     }
     throw err;
   }
 
-  console.log('[OAuth] Token acquired, expires_in:', response.data.expires_in);
   cachedToken = response.data.access_token;
   tokenExpiry = Date.now() + (response.data.expires_in - 60) * 1000;
 

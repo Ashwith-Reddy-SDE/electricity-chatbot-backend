@@ -1,4 +1,7 @@
 import nodemailer from 'nodemailer';
+import { BRAND_NAME } from './config.js';
+
+const FROM_NAME = process.env.SUPPORT_EMAIL_FROM_NAME || (BRAND_NAME ? `${BRAND_NAME} Support` : 'Customer Support');
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
@@ -16,11 +19,11 @@ export async function sendEmail(params: {
   bodyHtml: string;
 }): Promise<void> {
   await transporter.sendMail({
-    from: `"Example Energy Support" <${process.env.SMTP_USER}>`,
+    from: `"${FROM_NAME}" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
     to: params.to,
     subject: params.subject,
     html: params.bodyHtml,
   });
 
-  console.log(`[Email] Sent to ${params.to} — "${params.subject}"`);
+  console.log('[Email] Sent');
 }

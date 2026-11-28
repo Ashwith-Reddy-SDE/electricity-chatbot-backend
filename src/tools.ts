@@ -1,12 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { getAccountDetails, getProvidersByZip, getPlansByProvider, Plan } from './dotnetClient.js';
+import { getAccountDetails, getProvidersByZip, getPlansByProvider, Plan } from './accountApiClient.js';
+import { BRAND_LABEL, allowedFetchHosts } from './config.js';
 import { sendEmail } from './emailClient.js';
 
 export const TOOLS_EXISTING: Anthropic.Tool[] = [
   {
     name: 'get_account_summary',
     description:
-      "Fetch the customer's full CRM account summary including billing history, invoices, balance, contract, and payment info. Call this only when the account summary was not pre-loaded (i.e. it is missing from the system context).",
+      "Fetch the customer's full account summary including billing history, invoices, balance, contract, and payment info. Call this only when the account summary was not pre-loaded (i.e. it is missing from the system context).",
     input_schema: {
       type: 'object',
       properties: {
@@ -51,7 +52,7 @@ export const TOOLS_NEW: Anthropic.Tool[] = [
   {
     name: 'get_plans_by_provider',
     description:
-      'Get available Example Energy plans for a specific TDSP provider. Use the id from get_providers_by_zip and the ZIP code the customer provided.',
+      `Get available ${BRAND_LABEL} plans for a specific TDSP provider. Use the id from get_providers_by_zip and the ZIP code the customer provided.`,
     input_schema: {
       type: 'object',
       properties: {
@@ -64,11 +65,11 @@ export const TOOLS_NEW: Anthropic.Tool[] = [
   {
     name: 'fetch_webpage',
     description:
-      'Fetch text content from a example.com page to answer general questions about Example Energy.',
+      `Fetch text content from an allowed company website or content CDN URL to answer general questions about ${BRAND_LABEL}.`,
     input_schema: {
       type: 'object',
       properties: {
-        url: { type: 'string', description: 'Full URL on example.com to fetch' },
+        url: { type: 'string', description: 'Full URL (company website or content CDN) to fetch' },
       },
       required: ['url'],
     },
@@ -141,10 +142,9 @@ export async function runTool(
   if (name === 'fetch_webpage') {
     const { url } = input as { url: string };
     const parsed = new URL(url);
-    const cdnHost = process.env.CONTENT_CDN_BASE ? new URL(process.env.CONTENT_CDN_BASE).hostname : '';
-    const allowed = ['example.com', cdnHost].filter(Boolean);
+    const allowed = allowedFetchHosts();
     if (!allowed.some(h => parsed.hostname === h || parsed.hostname.endsWith('.' + h))) {
-      throw new Error('Only example.com URLs are allowed');
+      throw new Error(`Only URLs on these hosts are allowed: ${allowed.join(', ') || '(none configured)'}`);
     }
     const response = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EnergySupportChatbot/1.0)' },

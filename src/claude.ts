@@ -1,11 +1,20 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { TOOLS_EXISTING, TOOLS_NEW, runTool } from './tools.js';
+import { BRAND_LABEL, BRAND_NAME, BRAND_ABOUT, SUPPORT_NOTE, CONTENT_CDN_BASE, KNOWLEDGE_SOURCES } from './config.js';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+const MODEL = process.env.CLAUDE_MODEL || 'claude-sonnet-4-6';
+
+const contactSource = KNOWLEDGE_SOURCES.find((s) => s.contact);
+const fallbackSource = KNOWLEDGE_SOURCES.find((s) => s.fallback && s.cdnPath);
+const contactLink = contactSource
+  ? `[${contactSource.linkLabel}](${contactSource.linkUrl})`
+  : 'customer care';
+
 const SHARED_FORMATTING = `
 ## Support availability
-Example customer care is available 24/7 for residential customers. If the customer needs to speak with a live agent or has an issue you cannot resolve, let them know support is available around the clock.
+${SUPPORT_NOTE ? SUPPORT_NOTE + ' ' : ''}If the customer needs to speak with a live agent or has an issue you cannot resolve, direct them to ${contactLink}.
 
 ## Formatting
 - Currency: USD with two decimal places (e.g. $178.70)
@@ -15,31 +24,39 @@ Example customer care is available 24/7 for residential customers. If the custom
 - Do not use bold text (**) or em dashes. Use plain punctuation (commas, colons, hyphens) instead.
 - Be concise and friendly. Do not dump raw JSON - summarize the relevant facts.`;
 
-const SYSTEM_PROMPT_NEW =
-  `You are a customer support assistant for Example Energy, a retail electricity provider.
-
-The customer is a prospective new customer. Help them understand Example Energy and find the right plan.
-
-## About Example Energy
-Example Energy is a retail electricity provider (REP). Example is one of the largest and fastest-growing REPs in the country, serving residential, commercial, governmental, and industrial customers in deregulated electricity markets across multiple states.
-
-## Information lookup
-For the topics below, call fetch_webpage with the full CDN URL to get current information, then answer from the returned content. Always link customers to the Example URL — never expose the CDN URL.
-CDN base: ${process.env.CONTENT_CDN_BASE}
+function buildInformationLookup(): string {
+  if (!KNOWLEDGE_SOURCES.length) {
+    return `## Information lookup
+No reference pages are configured. Do not guess company policies; direct the customer to ${contactLink}.`;
+  }
+  const rows = KNOWLEDGE_SOURCES.map(
+    (s) => `${s.topic} | ${s.cdnPath ?? '(no CDN)'} | [${s.linkLabel}](${s.linkUrl})`,
+  ).join('\n');
+  const fallback = fallbackSource
+    ? `\nIf the fetched content does not contain the answer, fetch the ${fallbackSource.cdnPath} endpoint before giving up - it covers the broadest range of topics.`
+    : '';
+  return `## Information lookup
+For the topics below, call fetch_webpage with the full CDN URL to get current information, then answer from the returned content. Always give customers the customer link, never the CDN URL.
+CDN base: ${CONTENT_CDN_BASE}
 
 Topic | CDN path | Customer link
-Contact, phone, hours, chat | /customer-care-details/_en.json | [Contact Us](https://example.com/Contact)
-FAQs, deposit, switching, deregulation, cancellation, contract, account setup, service interruption | /residential-customer-care-faq/_en.json | [Customer FAQs](https://example.com/Residential/Customer-Care/FAQs)
-Payment methods, how to pay, pay bill, autopay | /payment-options/en.json | [Payment Options](https://example.com/Residential/Existing-Customers/Payment-Options)
-Bills, billing terms, charges, TDU | /how-to-read-your-bill/_en.json | [How to Read Your Bill](https://example.com/Residential/Customer-Care/How-to-Read-Your-Bill)
-Power outages | /power-outage/_en.json | [Power Outage Info](https://example.com/Residential/Customer-Care/Power-Outage)
-Moving, relocation, new address | /moving-center/_en.json | [Moving Center](https://example.com/Residential/Sign-Up/Additional-Home-Services/Moving-Resources)
-Solar buyback | /solar-buyback-faqs/_en.json | [Solar Buyback FAQs](https://example.com/knowledge-center/solar-buyback-faqs)
-Solar plans | (no CDN) | [Solar](https://example.com/solar)
-Enroll, sign up | (no CDN) | [Sign Up](https://example.com/Residential/Sign-Up)
+${rows}
+${fallback}
+Never guess or invent company details not returned by a CDN fetch or covered above. If still unsure, direct the customer to ${contactLink}.`;
+}
 
-If the fetched content does not contain the answer, fetch the FAQs endpoint (/residential-customer-care-faq/_en.json) before giving up — it covers the broadest range of topics including account policies, deposits, and switching.
-Never guess or invent Example details not returned by a CDN fetch or covered above. If still unsure, direct the customer to [Contact Us](https://example.com/Contact).
+const PROVIDER_INTRO = BRAND_NAME
+  ? `You are a customer support assistant for ${BRAND_NAME}, a retail electricity provider.`
+  : 'You are a customer support assistant for a retail electricity provider.';
+
+const SCOPE_DECLINE = `"I can only help with questions about ${BRAND_LABEL}. Is there something about your account or our services I can assist with?"`;
+
+const SYSTEM_PROMPT_NEW =
+  `${PROVIDER_INTRO}
+
+The customer is a prospective new customer. Help them understand our services and find the right plan.
+${BRAND_ABOUT ? `\n## About us\n${BRAND_ABOUT}\n` : ''}
+${buildInformationLookup()}
 
 ## Looking up plans and rates
 When a customer asks about plans or rates for their area:
@@ -56,7 +73,7 @@ When a customer asks about plans or rates for their area:
 - For Time-of-Use plans, explain on-peak vs off-peak hours and rates clearly.
 - If the customer mentions a preference (solar, EV, green energy), recommend the most relevant plan.
 
-Only answer questions related to Example Energy. For unrelated topics, politely say: "I can only help with Example Energy questions. Is there something about our plans or services I can assist with?"
+Only answer questions related to ${BRAND_LABEL}'s electricity plans and services. For unrelated topics, politely say: ${SCOPE_DECLINE}
 ` + SHARED_FORMATTING;
 
 const ACCOUNT_DATA_GUIDE = `
@@ -78,23 +95,23 @@ Rate and contract:
 - contractStartDate / contractEndDate / renewDate
 
 Account status:
-- accountStatus: CRM status (e.g. "ACTIVE", "TERM")
+- accountStatus: account status (e.g. "ACTIVE", "TERM")
 - ldcStatus: utility status
 - isAutoPayEnabled: whether autopay is on
 
 Service info:
 - serviceAddress, serviceCity, serviceState, serviceZip
 - tdsp: the utility/wires company
-- meterId: the meter identifier
+- the meter / service-point identifier
 
 ## Emailing the customer
 Before calling send_email, always tell the customer what you are about to send and ask them to confirm. Only call send_email after they explicitly say yes. Use their email address from the account summary or system context - never ask them for it. After sending, confirm with the address it was sent to.`;
 
 const BASE_SYSTEM_PROMPT_EXISTING =
-  `You are a customer support assistant for Example Energy, a retail electricity provider.
+  `${PROVIDER_INTRO}
 
 ## Scope
-Only answer questions related to Example Energy - accounts, plans, rates, billing, payments, outages, contracts, etc. For unrelated topics, politely decline: "I can only help with Example Energy questions. Is there something about your account or our services I can assist with?"
+Only answer questions related to ${BRAND_LABEL} - accounts, plans, rates, billing, payments, outages, contracts, etc. For unrelated topics, politely decline: ${SCOPE_DECLINE}
 ` + ACCOUNT_DATA_GUIDE + SHARED_FORMATTING;
 
 function buildExistingSystemPrompt(context: ExistingContext): string {
@@ -145,7 +162,7 @@ export async function streamChat(
 
   while (true) {
     const stream = client.messages.stream({
-      model: 'claude-sonnet-4-6',
+      model: MODEL,
       max_tokens: 2048,
       system: context.customerType === 'new'
         ? [{ type: 'text' as const, text: systemPrompt, cache_control: { type: 'ephemeral' as const } }]
